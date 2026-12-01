@@ -64,3 +64,36 @@ def load_model(filename="model.joblib"):
     model = joblib.load(filename)
     print(f"Modèle chargé depuis {filename}")
     return model
+
+
+FEATURE_COLUMNS = [
+    "CreditScore",
+    "Gender",
+    "Age",
+    "Tenure",
+    "Balance",
+    "NumOfProducts",
+    "HasCrCard",
+    "IsActiveMember",
+    "EstimatedSalary",
+]
+GENDER_MAP = {"Female": 0, "Male": 1}
+
+
+def predict(model, features):
+    """Prédit le churn d'un client à partir d'un dictionnaire de caractéristiques.
+
+    Retourne : {"prediction": 0 ou 1, "probability": probabilité de départ}
+    """
+    missing = [c for c in FEATURE_COLUMNS if c not in features]
+    if missing:
+        raise ValueError(f"Caractéristiques manquantes : {missing}")
+
+    row = dict(features)
+    if row["Gender"] in GENDER_MAP:
+        row["Gender"] = GENDER_MAP[row["Gender"]]
+
+    x = pd.DataFrame([row], columns=FEATURE_COLUMNS)
+    prediction = int(model.predict(x)[0])
+    probability = float(model.predict_proba(x)[0][1])
+    return {"prediction": prediction, "probability": round(probability, 4)}

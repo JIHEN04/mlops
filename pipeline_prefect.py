@@ -52,6 +52,13 @@ def run_unit_tests():
     run([sys.executable, "-m", "pytest", "tests/", "-v"])
 
 
+@task(name="Lancer l'API FastAPI")
+def start_api():
+    host = "0.0.0.0"  # nosec B104
+    cmd = [sys.executable, "-m", "uvicorn", "app:app"]
+    run(cmd + ["--host", host, "--port", "8000"])
+
+
 # ---------- Tasks : data et modèle ----------
 @task(name="Préparation des données")
 def prepare_data(data_path="Churn_Modelling.csv"):
@@ -127,6 +134,11 @@ def all_flow():
     evaluate_model(model, x_test, y_test)
 
 
+@flow(name="api")
+def api_flow():
+    start_api()
+
+
 FLOWS = {
     "all": all_flow,
     "code": code_flow,
@@ -134,6 +146,7 @@ FLOWS = {
     "train": train_flow,
     "entrainement": train_flow,
     "evaluate": evaluate_flow,
+    "api": api_flow,
 }
 
 if __name__ == "__main__":
