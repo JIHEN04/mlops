@@ -7,3 +7,7 @@ mlops_repo/
 logs/
 logs/
 uvicorn.log
+mlartifacts/
+mlruns/
+mlflow.db
+params.txt

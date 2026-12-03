@@ -1,11 +1,16 @@
-"""Pipeline ML modulaire pour la prédiction du churn client (Churn_Modelling.csv)."""
-
 import joblib
 import pandas as pd
+import mlflow
+import mlflow.sklearn
+from mlflow.tracking import MlflowClient
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
+
+# --- Configuration MLflow ---
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+mlflow.set_experiment("churn_prediction")
 
 
 def prepare_data(data_path="Churn_Modelling.csv", test_size=0.2, random_state=1):
@@ -31,10 +36,41 @@ def prepare_data(data_path="Churn_Modelling.csv", test_size=0.2, random_state=1)
     return train_test_split(x, y, test_size=test_size, random_state=random_state)
 
 
-def train_model(x_train, y_train, n_estimators=100, random_state=42):
-    """Entraîne un RandomForestClassifier et le retourne."""
-    model = RandomForestClassifier(n_estimators=n_estimators, random_state=random_state)
-    model.fit(x_train, y_train)
+def train_model(x_train, y_train, n_estimators=100, random_state=42, max_depth=None):
+    """Entraîne un RandomForestClassifier, le suit avec MLflow et le retourne."""
+    model = RandomForestClassifier(
+        n_estimators=n_estimators,
+        max_depth=max_depth,
+        random_state=random_state,
+    )
+
+    with mlflow.start_run() as run:
+        # Hyperparamètres
+        mlflow.log_param("n_estimators", n_estimators)
+        mlflow.log_param("max_depth", max_depth)
+        mlflow.log_param("random_state", random_state)
+
+        # Entraînement + métrique d'entraînement
+        model.fit(x_train, y_train)
+        mlflow.log_metric("train_accuracy", model.score(x_train, y_train))
+
+        # Enregistrement du modèle
+        mlflow.sklearn.log_model(
+            model,
+            name="model",
+            serialization_format="cloudpickle",
+        )
+
+        # Artefact : fichier texte avec les paramètres
+        with open("params.txt", "w") as f:
+            f.write(f"n_estimators={n_estimators}\n")
+            f.write(f"max_depth={max_depth}\n")
+            f.write(f"random_state={random_state}\n")
+        mlflow.log_artifact("params.txt")
+
+        # On garde l'id du run pour logger l'accuracy de test ensuite
+        model.run_id = run.info.run_id
+
     return model
 
 
@@ -50,6 +86,12 @@ def evaluate_model(model, x_test, y_test):
     print(confusion_matrix(y_test, y_pred))
     print("Rapport de classification :")
     print(classification_report(y_test, y_pred))
+
+    # Log de l'accuracy de test dans le run du modèle
+    run_id = getattr(model, "run_id", None)
+    if run_id:
+        MlflowClient().log_metric(run_id, "accuracy", accuracy)
+
     return accuracy
 
 
